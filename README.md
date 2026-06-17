@@ -6,7 +6,8 @@ Servico independente em Spring Boot responsavel por consumir mensagens paradas e
 
 Quando uma mensagem chega em uma DLQ, ela representa uma falha que precisa ser analisada. Este servico funciona como um "hospital" dessas mensagens: ele escuta a DLQ, identifica a severidade do erro a partir da quantidade total de produtos do evento e salva um registro de auditoria para analise posterior.
 
-O registro salvo segue o contrato principal da atividade:
+O REgistro salvo segue o contrato principal da atividade:
+
 
 ```json
 {
@@ -236,3 +237,6 @@ Os testes cobrem:
 
 - classificacao `LOW`, `MEDIUM` e `HIGH`
 - criacao do registro de auditoria com UUID, fila, payload bruto, timestamp, status e severidade
+
+## Ajustes finais
+Projeto finalizado para auditoria de mensagens DLQ.
