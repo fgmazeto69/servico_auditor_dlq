@@ -60,6 +60,30 @@ class RegisterDeadLetterMessageUseCaseTest {
 		assertThat(repository.savedAudit).isEqualTo(audit);
 	}
 
+	@Test
+	void shouldPersistAuditRecordWhenPayloadCannotBeParsed() {
+		String payload = "{ \"orderItems\": [";
+
+		DeadLetterAudit audit = useCase.execute(new RegisterDeadLetterMessageCommand(
+				"T02N_seu_nome_original",
+				payload,
+				"message-456",
+				"RuntimeException: original processing failed"
+		));
+
+		assertThat(audit.errorId()).isNotNull();
+		assertThat(audit.queueName()).isEqualTo("T02N_seu_nome_original");
+		assertThat(audit.payload()).isEqualTo(payload);
+		assertThat(audit.timestamp()).isEqualTo(FIXED_TIME);
+		assertThat(audit.status()).isEqualTo(AuditStatus.PENDING_ANALYSIS);
+		assertThat(audit.severity()).isEqualTo(Severity.HIGH);
+		assertThat(audit.originalMessageId()).isEqualTo("message-456");
+		assertThat(audit.originalError())
+				.contains("RuntimeException: original processing failed")
+				.contains("Nao foi possivel interpretar o payload da DLQ.");
+		assertThat(repository.savedAudit).isEqualTo(audit);
+	}
+
 	private static class InMemoryDeadLetterAuditRepository implements DeadLetterAuditRepository {
 		private DeadLetterAudit savedAudit;
 
