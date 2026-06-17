@@ -1,6 +1,7 @@
 package br.com.fgmazeto.dlqauditor.application.usecase;
 
 import java.time.Clock;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,6 +17,8 @@ import br.com.fgmazeto.dlqauditor.domain.service.SeverityClassifier;
 
 @Service
 public class RegisterDeadLetterMessageUseCase {
+	private static final String INVALID_PAYLOAD_ERROR = "Nao foi possivel interpretar o payload da DLQ.";
+
 	private final DeadLetterAuditRepository repository;
 	private final SeverityClassifier severityClassifier;
 	private final ObjectMapper objectMapper;
@@ -35,8 +38,10 @@ public class RegisterDeadLetterMessageUseCase {
 
 	@Transactional
 	public DeadLetterAudit execute(RegisterDeadLetterMessageCommand command) {
-		FailedOrderEvent event = readPayload(command.payload());
-		Severity severity = severityClassifier.classify(event.totalAmount());
+		PayloadReadResult payloadReadResult = readPayload(command.payload());
+		Severity severity = payloadReadResult.event()
+				.map(event -> severityClassifier.classify(event.totalAmount()))
+				.orElse(Severity.HIGH);
 
 		DeadLetterAudit audit = DeadLetterAudit.pendingAnalysis(
 				command.sourceQueueName(),
@@ -44,17 +49,39 @@ public class RegisterDeadLetterMessageUseCase {
 				clock.instant(),
 				severity,
 				command.originalMessageId(),
-				command.originalError()
+				resolveOriginalError(command.originalError(), payloadReadResult.error())
 		);
 
 		return repository.save(audit);
 	}
 
-	private FailedOrderEvent readPayload(String payload) {
+	private PayloadReadResult readPayload(String payload) {
 		try {
-			return objectMapper.readValue(payload, FailedOrderEvent.class);
+			return PayloadReadResult.valid(objectMapper.readValue(payload, FailedOrderEvent.class));
 		} catch (JsonProcessingException exception) {
-			throw new InvalidDeadLetterPayloadException("Nao foi possivel interpretar o payload da DLQ.", exception);
+			return PayloadReadResult.invalid(INVALID_PAYLOAD_ERROR + " " + exception.getOriginalMessage());
+		}
+	}
+
+	private String resolveOriginalError(String originalError, Optional<String> payloadError) {
+		if (payloadError.isEmpty()) {
+			return originalError;
+		}
+
+		if (originalError == null || originalError.isBlank()) {
+			return payloadError.get();
+		}
+
+		return originalError + " | " + payloadError.get();
+	}
+
+	private record PayloadReadResult(Optional<FailedOrderEvent> event, Optional<String> error) {
+		private static PayloadReadResult valid(FailedOrderEvent event) {
+			return new PayloadReadResult(Optional.of(event), Optional.empty());
+		}
+
+		private static PayloadReadResult invalid(String error) {
+			return new PayloadReadResult(Optional.empty(), Optional.of(error));
 		}
 	}
 }

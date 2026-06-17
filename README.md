@@ -137,15 +137,25 @@ Configure suas credenciais AWS no ambiente ou pelo AWS CLI e informe os nomes da
 
 ```bash
 export AWS_REGION=us-east-1
+export SERVER_PORT=8082
 export DLQ_QUEUE_NAME=T02N_seu_nome_original_DLQ
 export SOURCE_QUEUE_NAME=T02N_seu_nome_original
 ./mvnw spring-boot:run
 ```
 
+Se estiver usando VS Code, abra a aba **Run and Debug**, selecione **Debug Servico Auditor DLQ** e execute essa configuracao. Nao use o botao de debug enquanto um arquivo `.json` ou `.jsonc` estiver selecionado no editor, porque o VS Code pode tentar depurar o proprio arquivo de configuracao e mostrar a mensagem `You don't have an extension for debugging 'JSON with Comments'`.
+
+Para validar sem o VS Code:
+
+```bash
+cd servico_auditor_dlq
+./mvnw test
+```
+
 O H2 Console fica disponivel em:
 
 ```text
-http://localhost:8081/h2-console
+http://localhost:8082/h2-console
 ```
 
 Dados para acesso padrao:
